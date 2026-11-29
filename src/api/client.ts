@@ -1,4 +1,4 @@
-// 공통 fetch 클라이언트: Bearer 액세스 토큰, 401 시 refresh 쿠키로 1회 재발급 후 재시도
+// 공통 fetch 클라이언트로 Bearer 액세스 토큰을 사용하고 401이면 refresh 쿠키로 한 번 재발급한 뒤 재시도
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
 interface Envelope<T> {
@@ -72,7 +72,7 @@ export async function authedFetch(path: string, method: string, body?: unknown):
   return res
 }
 
-// 응답을 검사하고 data 만 반환, 실패 시 ApiError 발생
+// 응답을 검사해 data만 반환하고 실패하면 ApiError 발생
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await authedFetch(path, method, body)
   let json: Envelope<T> | null = null

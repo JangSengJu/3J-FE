@@ -11,7 +11,7 @@ export const KIND_LABEL: Record<Kind, string> = {
 export interface Recommendation {
   title: string
   target: string
-  savings: number // 양수=절감, 음수=투자, 0=변동 없음
+  savings: number // 양수는 절감, 음수는 투자, 0은 변동 없음
   grounds: string[]
   action: Action
   kind: Kind

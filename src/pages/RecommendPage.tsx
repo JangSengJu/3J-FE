@@ -96,7 +96,7 @@ export default function RecommendPage({ budget }: { budget: Budget }) {
   const saving = recs ? recs.reduce((s, r) => s + r.savings, 0) : 0
   const rest = Math.max(0, round2(total - saving))
 
-  // AI 분석 실행: 추천을 받은 뒤 보고서 생성
+  // AI 분석을 실행해 추천을 받은 뒤 보고서 생성
   const run = async () => {
     setRunning(true)
     setError('')

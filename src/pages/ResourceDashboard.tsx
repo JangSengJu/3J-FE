@@ -37,10 +37,10 @@ function SummaryCard({ total, limit, count }: { total: number; limit: number; co
 function BudgetCard({ limit, total, onApply }: { limit: number; total: number; onApply: (n: number) => void }) {
   const [budgetInput, setBudgetInput] = useState(String(limit))
   const over = total > limit
-  // 예산 사용률 (최대 100%)
+  // 예산 사용률은 최대 100%
   const used = limit > 0 ? Math.min(100, (total / limit) * 100) : 0
 
-  // 0보다 큰 숫자만 적용, 아니면 이전 값 복원
+  // 0보다 큰 숫자만 적용하고 아니면 이전 값 복원
   const apply = () => {
     const n = Number(budgetInput)
     if (Number.isFinite(n) && n > 0) onApply(n)
