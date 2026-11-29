@@ -5,6 +5,7 @@ interface Props {
   onAuth: (userId: string) => void
 }
 
+// 아이디·비밀번호 길이 제한
 const ID_MIN = 4
 const ID_MAX = 120
 const PW_MIN = 8
@@ -52,12 +53,14 @@ export default function AuthPage({ onAuth }: Props) {
 
   const label = signUp ? '회원가입' : '로그인'
 
+  // 로그인 ↔ 회원가입 전환
   const toggleMode = () => {
     setSignUp(!signUp)
     setError('')
     setNotice('')
   }
 
+  // 입력값 검증 후 로그인 또는 회원가입 요청
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const id = userId.trim().toLowerCase()

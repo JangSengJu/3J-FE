@@ -7,6 +7,7 @@ interface Envelope<T> {
   error?: unknown
 }
 
+// HTTP 상태 코드를 담는 API 에러
 export class ApiError extends Error {
   status: number
   constructor(message: string, status: number) {
@@ -22,17 +23,20 @@ let refreshing: Promise<boolean> | null = null
 export const setAccessToken = (t: string | null) => { accessToken = t }
 export const setUnauthorizedHandler = (fn: (() => void) | null) => { onUnauthorized = fn }
 
+// 서버 에러 응답에서 메시지 추출
 const errorMessage = (error: unknown, fallback: string) => {
   if (typeof error === 'string') return error
   if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') return error.message
   return fallback
 }
 
+// 공통 요청 헤더 생성
 const headers = (json: boolean): HeadersInit => ({
   ...(json ? { 'Content-Type': 'application/json' } : {}),
   ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
 })
 
+// 쿠키를 포함해 요청 전송
 const send = (path: string, method: string, body?: unknown) =>
   fetch(`${BASE}${path}`, {
     method,
@@ -68,6 +72,7 @@ export async function authedFetch(path: string, method: string, body?: unknown):
   return res
 }
 
+// 응답을 검사하고 data 만 반환, 실패 시 ApiError 발생
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const res = await authedFetch(path, method, body)
   let json: Envelope<T> | null = null

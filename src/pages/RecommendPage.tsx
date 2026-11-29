@@ -5,11 +5,13 @@ import { KIND_LABEL, buildRecommendations, type Recommendation } from '../data/r
 import type { Budget } from '../data/catalog'
 import { fetchRecommendations, streamReport } from '../api/ai'
 
+// 금액 표시 및 계산 헬퍼
 const fmt = (n: number) => `$${Math.abs(n).toFixed(2)}`
 const signed = (n: number) => (n < 0 ? `-${fmt(n)}` : fmt(n))
 const round2 = (n: number) => Math.round(n * 100) / 100
 const targetLabel = (r: Recommendation) => r.target || '전체 리소스'
 
+// 절감액 부호에 따라 라벨과 경고 표시 결정
 const foot = (s: number) =>
   s > 0 ? { label: '예상 월 절감', amount: signed(s), warn: false }
     : s < 0 ? { label: '예상 추가 비용', amount: signed(s), warn: true }
@@ -89,10 +91,12 @@ export default function RecommendPage({ budget }: { budget: Budget }) {
   const [reportLoading, setReportLoading] = useState(false)
   const [reportError, setReportError] = useState(false)
 
+  // 현재 비용, 절감 합계, 적용 후 예상 비용
   const total = round2(resources.reduce((s, r) => s + r.cost, 0))
   const saving = recs ? recs.reduce((s, r) => s + r.savings, 0) : 0
   const rest = Math.max(0, round2(total - saving))
 
+  // AI 분석 실행: 추천을 받은 뒤 보고서 생성
   const run = async () => {
     setRunning(true)
     setError('')
@@ -112,6 +116,7 @@ export default function RecommendPage({ budget }: { budget: Budget }) {
     setRecs(result)
     setRunning(false)
 
+    // 보고서는 스트리밍으로 받아 실시간 표시
     setReportLoading(true)
     try {
       await streamReport(budget, result, setReportText)

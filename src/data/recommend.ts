@@ -17,6 +17,7 @@ export interface Recommendation {
   kind: Kind
 }
 
+// 전체 추천 개수와 유형별 개수 제한
 const MAX_RECS = 15
 const MAX_PER_ACTION = 3
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -29,6 +30,7 @@ export function buildRecommendations(resources: Resource[]): Recommendation[] {
     const options = CATALOG[r.type as ResourceType] ?? []
     const cur = options.find((o) => o.option === r.option)
 
+    // 유휴 리소스는 한 단계 낮은 사양 추천
     if (cur && r.unit === 'hour' && idle && r.usage !== '>20%') {
       const cheaper = options
         .filter((o) => o.unit === 'hour' && o.price < cur.price && !o.option.startsWith('노드') === !cur.option.startsWith('노드'))
@@ -42,6 +44,7 @@ export function buildRecommendations(resources: Resource[]): Recommendation[] {
         })
       }
     }
+    // 유휴인데 상시 가동이면 사용 시간 축소 추천
     if (r.unit === 'hour' && idle && r.qty >= 730) {
       const h = HOUR_PRESETS[1].hours
       out.push({
@@ -50,6 +53,7 @@ export function buildRecommendations(resources: Resource[]): Recommendation[] {
         grounds: ['24시간 상시 가동이지만 대부분 유휴 상태', `사용 시간을 ${h}시간으로 줄이면 시간당 과금 비용이 비례해 감소`],
       })
     }
+    // 항상 필요한 상시 리소스는 약정 할인 추천
     if (r.unit === 'hour' && !idle && r.qty >= 730 && r.cost > 0) {
       out.push({
         title: `${r.name} 1년 약정(Savings Plans) 검토`,
@@ -57,6 +61,7 @@ export function buildRecommendations(resources: Resource[]): Recommendation[] {
         grounds: ['항상 필요한 상시 가동 리소스', '약정 할인 적용 시 약 30% 절감 가능 (추정치)'],
       })
     }
+    // 접근이 드문 S3 는 저비용 클래스 추천
     if (r.type === 'S3' && r.option === 'Standard' && idle) {
       const ia = options.find((o) => o.option === 'Standard-IA')
       if (ia) {
@@ -69,6 +74,7 @@ export function buildRecommendations(resources: Resource[]): Recommendation[] {
     }
   }
 
+  // 절감액 큰 순으로 정렬 후 개수 제한 적용
   const count: Partial<Record<Action, number>> = {}
   return out
     .sort((a, b) => b.savings - a.savings)

@@ -2,6 +2,7 @@ import { authedFetch, request } from './client'
 import type { Budget } from '../data/catalog'
 import type { Recommendation } from '../data/recommend'
 
+// 예산 데이터를 AI 요청 형식으로 변환
 const toInput = (b: Budget) => ({
   limit: b.limit,
   total: Math.round(b.resources.reduce((s, r) => s + r.cost, 0) * 100) / 100,
@@ -11,6 +12,7 @@ const toInput = (b: Budget) => ({
   })),
 })
 
+// AI 절감 추천 요청
 export async function fetchRecommendations(b: Budget): Promise<{ recommendations: Recommendation[]; fallback: boolean }> {
   const data = await request<{ recommendations?: Recommendation[]; fallback?: boolean }>(
     'POST', '/api/ai/recommend', { input: toInput(b) },
@@ -32,6 +34,7 @@ export async function streamReport(b: Budget, recs: Recommendation[], onText: (t
   const res = await authedFetch('/api/ai/report', 'POST', { input: toInput(b), recommendations: recs })
   if (!res.ok || !res.body) throw new Error(`보고서 생성에 실패했어요 (${res.status})`)
 
+  // 응답 스트림을 텍스트로 읽고, 빈 줄 기준으로 이벤트 분리
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
   let buf = ''
   let text = ''
@@ -40,6 +43,7 @@ export async function streamReport(b: Budget, recs: Recommendation[], onText: (t
     if (done) break
     buf += value
     const events = buf.split(/\r?\n\r?\n/)
+    // 아직 덜 받은 마지막 조각은 버퍼에 보관
     buf = events.pop() ?? ''
     for (const ev of events) {
       const data = ev.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).replace(/^ /, '')).join('\n')

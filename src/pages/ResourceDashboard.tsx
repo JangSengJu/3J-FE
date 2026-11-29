@@ -2,6 +2,7 @@ import { useState } from 'react'
 import AddResourceModal from './AddResourceModal'
 import { MAX_RESOURCES, type Budget, type Resource } from '../data/catalog'
 
+// 금액 표시 및 반올림 헬퍼
 const fmt = (n: number) => `$${n.toFixed(2)}`
 const round2 = (n: number) => Math.round(n * 100) / 100
 
@@ -36,8 +37,10 @@ function SummaryCard({ total, limit, count }: { total: number; limit: number; co
 function BudgetCard({ limit, total, onApply }: { limit: number; total: number; onApply: (n: number) => void }) {
   const [budgetInput, setBudgetInput] = useState(String(limit))
   const over = total > limit
+  // 예산 사용률 (최대 100%)
   const used = limit > 0 ? Math.min(100, (total / limit) * 100) : 0
 
+  // 0보다 큰 숫자만 적용, 아니면 이전 값 복원
   const apply = () => {
     const n = Number(budgetInput)
     if (Number.isFinite(n) && n > 0) onApply(n)
@@ -143,17 +146,21 @@ export default function ResourceDashboard({ userId, budget, onChange, onAnalyze 
   const { resources, limit, notes, purpose } = budget
   const [adding, setAdding] = useState(false)
 
+  // 총 비용과 예산 초과 여부
   const total = round2(resources.reduce((s, r) => s + r.cost, 0))
   const over = total > limit
 
+  // 리소스 추가
   const add = (r: Resource) => {
     onChange({ resources: [...resources, r] })
     setAdding(false)
   }
+  // 리소스 삭제 시 해당 노트도 함께 삭제
   const remove = (r: Resource) => {
     const { [r.name]: _drop, ...rest } = notes
     onChange({ resources: resources.filter((x) => x.id !== r.id), notes: rest })
   }
+  // 리소스별 노트 수정
   const setNote = (name: string, value: string) => onChange({ notes: { ...notes, [name]: value } })
 
   return (

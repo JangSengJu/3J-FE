@@ -5,15 +5,18 @@ export interface ApiUser {
   createdAt: string
 }
 
+// 회원가입
 export const signUp = (id: string, password: string) =>
   request<{ user: ApiUser }>('POST', '/api/auth/signup', { id, password })
 
+// 로그인 후 액세스 토큰 저장
 export async function signIn(id: string, password: string) {
   const data = await request<{ accessToken: string; user: ApiUser }>('POST', '/api/auth/signin', { id, password })
   setAccessToken(data.accessToken)
   return data.user
 }
 
+// 로그아웃: 요청 실패와 관계없이 토큰 삭제
 export async function signOut() {
   try { await authedFetch('/api/auth/signout', 'POST') } finally { setAccessToken(null) }
 }

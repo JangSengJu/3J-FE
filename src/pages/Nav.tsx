@@ -7,6 +7,7 @@ interface Props {
   onLogout: () => void
 }
 
+// 상단 탭 메뉴와 로그아웃 버튼
 export default function Nav({ tab, onTab, userId, onLogout }: Props) {
   return (
     <nav className="c-nav">
