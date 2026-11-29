@@ -26,6 +26,7 @@ interface BuildArgs {
   takenNames: string[]
 }
 
+// 입력값으로 리소스 객체 생성
 function buildResource({ type, opt, qty, cost, usage, need, name, takenNames }: BuildArgs): Resource {
   const hourly = isHourly(opt.unit)
   const typed = name.trim().slice(0, 120)
@@ -79,21 +80,25 @@ export default function AddResourceModal({ takenNames, onAdd, onClose }: Props) 
   const opt = options[optionIdx] ?? options[0]
   const hourly = isHourly(opt.unit)
 
+  // 유형 변경 시 옵션과 수량 초기화
   const changeType = (t: ResourceType) => {
     setType(t)
     setOptionIdx(0)
     setQtyText(String(DEFAULT_QTY[CATALOG[t][0].unit]))
   }
+  // 옵션 변경 시 수량 초기화
   const changeOption = (i: number) => {
     setOptionIdx(i)
     setQtyText(String(DEFAULT_QTY[options[i].unit]))
   }
 
+  // 수량 검증 및 예상 요금 계산
   const qty = hourly ? hours : Number(qtyText)
   const valid = hourly || (qtyText.trim() !== '' && Number.isFinite(qty) && qty >= 0)
   const cost = valid ? calcCost(opt.price, opt.unit, qty) : 0
   const base = autoName(type, opt.option)
 
+  // 검증 통과 시 리소스 추가
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!valid) return setError('수량을 0 이상의 숫자로 입력하세요')

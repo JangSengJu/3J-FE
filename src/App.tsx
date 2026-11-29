@@ -8,6 +8,7 @@ import { restoreSession, signOut } from './api/auth'
 import { fetchBudget, saveBudget } from './api/budget'
 import { setUnauthorizedHandler } from './api/client'
 
+// 최상위 컴포넌트: 로그인 상태, 탭, 예산 데이터를 관리
 function App() {
   const [userId, setUserId] = useState<string | null>(null)
   const [booting, setBooting] = useState(true)
@@ -17,12 +18,14 @@ function App() {
   // 서버에서 예산을 불러온 뒤에만 저장해, 빈 상태로 덮어쓰는 일을 막는다
   const loaded = useRef(false)
 
+  // 로그인 처리: 예산을 불러온 뒤 사용자 설정
   const enter = useCallback(async (id: string) => {
     loaded.current = false
     try { setBudget(await fetchBudget()); loaded.current = true } catch { setBudget(emptyBudget()) }
     setUserId(id)
   }, [])
 
+  // 로그아웃 처리: 화면 상태 초기화
   const leave = useCallback(() => {
     loaded.current = false
     setUserId(null)
@@ -30,6 +33,7 @@ function App() {
     setTab('dashboard')
   }, [])
 
+  // 앱 시작 시 401 핸들러 등록 및 세션 복구
   useEffect(() => {
     setUnauthorizedHandler(leave)
     restoreSession()
@@ -47,11 +51,13 @@ function App() {
     return () => clearTimeout(t)
   }, [userId, budget])
 
+  // 서버 로그아웃이 실패해도 화면은 로그아웃
   const logout = async () => {
     await signOut().catch(() => undefined)
     leave()
   }
 
+  // 세션 확인 중에는 빈 화면, 비로그인 시 인증 화면
   if (booting) return null
   if (!userId) return <AuthPage onAuth={enter} />
 

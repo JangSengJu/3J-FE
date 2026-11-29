@@ -4,6 +4,7 @@ export type BillingUnit =
   | 'hour' | 'lcu_hour' | 'month' | 'gb_month'
   | 'gb_transfer' | 'gb_second' | 'million_requests' | 'request'
 
+// 과금 단위별 표시 이름
 export const UNIT_LABEL: Record<BillingUnit, string> = {
   hour: '시간',
   lcu_hour: 'LCU·시간',
@@ -29,6 +30,7 @@ export interface PriceOption {
   note?: string
 }
 
+// 가격 옵션 객체를 만드는 헬퍼
 const p = (option: string, price: number, unit: BillingUnit, note?: string): PriceOption => ({ option, price, unit, note })
 
 export const CATALOG: Record<ResourceType, PriceOption[]> = {
@@ -61,6 +63,7 @@ export const FREE_TIER: Partial<Record<BillingUnit, number>> = {
   gb_transfer: 100,
 }
 
+// 월 사용 시간 프리셋
 export const HOUR_PRESETS = [
   { label: '24시간 상시', hours: 730 },
   { label: '평일 9–18', hours: 176 },
@@ -68,6 +71,7 @@ export const HOUR_PRESETS = [
   { label: '주말만', hours: 209 },
 ] as const
 
+// 시간 단위 과금인지 확인
 export const isHourly = (u: BillingUnit) => u === 'hour' || u === 'lcu_hour'
 
 export const USAGE_OPTIONS = ['<5%', '5~20%', '>20%'] as const
@@ -75,9 +79,11 @@ export const NEED_OPTIONS = ['대부분 유휴', '항상 필요'] as const
 export type Usage = (typeof USAGE_OPTIONS)[number]
 export type Need = (typeof NEED_OPTIONS)[number]
 
+// 기본 예산 한도(USD)와 최대 리소스 개수
 export const DEFAULT_LIMIT = 60
 export const MAX_RESOURCES = 200
 
+// 과금 단위별 기본 수량
 export const DEFAULT_QTY: Record<BillingUnit, number | ''> = {
   hour: '', lcu_hour: '', month: 1, gb_month: 50, gb_transfer: 10,
   million_requests: 1, request: 1000, gb_second: 1_000_000,
@@ -103,8 +109,10 @@ export interface Budget {
   purpose: string
 }
 
+// 빈 예산 초기값
 export const emptyBudget = (): Budget => ({ resources: [], limit: DEFAULT_LIMIT, notes: {}, purpose: '' })
 
+// 월 비용 계산 (소수점 둘째 자리 반올림)
 export const calcCost = (price: number, unit: BillingUnit, qty: number) => {
   const free = FREE_TIER[unit] ?? 0
   return Math.round(Math.max(0, qty - free) * price * 100) / 100
@@ -114,6 +122,7 @@ export const calcCost = (price: number, unit: BillingUnit, qty: number) => {
 export const autoName = (type: string, option: string) =>
   `${type}-${option}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
+// 이름이 겹치면 -2, -3 … 을 붙임
 export const uniqueName = (base: string, taken: string[]) => {
   if (!taken.includes(base)) return base
   let i = 2
@@ -121,5 +130,6 @@ export const uniqueName = (base: string, taken: string[]) => {
   return `${base}-${i}`
 }
 
+// 수량을 단위와 함께 표시
 export const qtyLabel = (unit: BillingUnit, qty: number) =>
   `${qty.toLocaleString()} ${UNIT_LABEL[unit]}`
