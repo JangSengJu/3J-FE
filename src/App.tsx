@@ -15,8 +15,8 @@ function App() {
   const [booting, setBooting] = useState(true)
   const [tab, setTab] = useState<Tab>('dashboard')
   const [loggingOut, setLoggingOut] = useState(false)
-  const [logoutError, setLogoutError] = useState(false)
-  const { budget, update, load, reload, reset, loadError, reloading, saveError } = useBudget(userId)
+  const [logoutError, setLogoutError] = useState<'save' | 'signout' | null>(null)
+  const { budget, update, load, reload, reset, flush, loadError, reloading, saveError } = useBudget(userId)
 
   // 로그인할 때 예산을 불러온 뒤 사용자 설정
   const enter = useCallback(async (id: string) => {
@@ -28,7 +28,7 @@ function App() {
     reset()
     setUserId(null)
     setTab('dashboard')
-    setLogoutError(false)
+    setLogoutError(null)
   }, [reset])
 
   // 앱 시작 시 401 핸들러 등록 및 세션 복구
@@ -40,15 +40,21 @@ function App() {
     return () => setUnauthorizedHandler(null)
   }, [enter, leave])
 
-  // 서버 로그아웃에 성공하면 화면을 로그아웃하고 실패하면 모달 표시
-  const logout = async () => {
+  // 남은 변경을 저장한 뒤 서버 로그아웃에 성공하면 화면을 로그아웃하고 실패하면 모달 표시
+  const logout = async (discard = false) => {
     setLoggingOut(true)
-    setLogoutError(false)
+    setLogoutError(null)
     try {
+      if (!discard) {
+        const result = await flush()
+        // 저장 중 세션이 만료되면 이미 로그아웃 처리됨
+        if (result === 'expired') return
+        if (result === 'failed') return setLogoutError('save')
+      }
       await signOut()
       leave()
     } catch {
-      setLogoutError(true)
+      setLogoutError('signout')
     } finally {
       setLoggingOut(false)
     }
@@ -59,9 +65,17 @@ function App() {
   if (!userId) return <AuthPage onAuth={enter} />
 
   return (
-    <div className="c-page dash">
-      <Nav tab={tab} onTab={setTab} userId={userId} onLogout={logout} loggingOut={loggingOut} />
-      {logoutError && <LogoutErrorModal onRetry={logout} onClose={() => setLogoutError(false)} />}
+    // 로그아웃 중에 수정한 내용이 사라지지 않도록 입력을 막음
+    <div className="c-page dash" inert={loggingOut}>
+      <Nav tab={tab} onTab={setTab} userId={userId} onLogout={() => logout()} loggingOut={loggingOut} />
+      {logoutError && (
+        <LogoutErrorModal
+          unsaved={logoutError === 'save'}
+          onRetry={() => logout()}
+          onDiscard={() => logout(true)}
+          onClose={() => setLogoutError(null)}
+        />
+      )}
       {saveError && (
         <Alert title="저장 실패">
           변경 사항을 서버에 저장하지 못했어요.{' '}

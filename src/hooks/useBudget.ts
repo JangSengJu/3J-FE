@@ -24,6 +24,10 @@ export function useBudget(userId: string | null) {
   const session = useRef(0)
   // 저장 요청이 순서대로 서버에 도착하도록 앞선 저장이 끝난 뒤 다음 저장을 실행
   const saveQueue = useRef<Promise<void>>(Promise.resolve())
+  // 화면의 최신 예산과 서버에 반영된 예산으로, 둘이 다르면 저장하지 않은 변경이 있음
+  const latest = useRef(budget)
+  const saved = useRef<Budget | null>(null)
+  const hasUnsaved = useCallback(() => loaded.current && latest.current !== saved.current, [])
 
   // 예산을 불러오며, 조회 중에 초기화되면 false 반환
   const load = useCallback(async () => {
@@ -32,6 +36,8 @@ export function useBudget(userId: string | null) {
     try {
       const next = await fetchBudget()
       if (current !== session.current) return false
+      latest.current = next
+      saved.current = next
       setBudget(next)
       setLoadError(false)
       loaded.current = true
@@ -61,17 +67,50 @@ export function useBudget(userId: string | null) {
 
   const update = (patch: Partial<Budget>) => setBudget((b) => ({ ...b, ...patch }))
 
+  // 대기 중인 변경을 바로 저장하며, 도중에 초기화되면 expired 반환
+  const flush = useCallback(async (): Promise<'saved' | 'failed' | 'expired'> => {
+    const current = session.current
+    let ok = true
+    saveQueue.current = saveQueue.current.then(async () => {
+      if (!hasUnsaved()) return
+      const target = latest.current
+      try {
+        await saveBudget(target)
+        if (current === session.current) saved.current = target
+      } catch {
+        ok = false
+      }
+    })
+    await saveQueue.current
+    if (current !== session.current) return 'expired'
+    return ok ? 'saved' : 'failed'
+  }, [hasUnsaved])
+
+  useEffect(() => { latest.current = budget }, [budget])
+
+  // 저장하지 않은 변경이 있으면 탭을 닫거나 새로고침하기 전에 경고
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (hasUnsaved()) e.preventDefault()
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [hasUnsaved])
+
   // 변경 후 400ms 동안 추가 입력이 없으면 자동 저장하고, 실패하면 간격을 늘려 다시 시도
   useEffect(() => {
-    if (!userId || !loaded.current) return
+    // 불러온 직후처럼 이미 서버에 반영된 예산은 저장하지 않음
+    if (!userId || !loaded.current || budget === saved.current) return
+    const current = session.current
     // 예산이 다시 바뀌거나 로그아웃하면 이전 값의 저장과 재시도를 중단
     let cancelled = false
     let timer: number
     const save = (retry: number) => {
       saveQueue.current = saveQueue.current.then(async () => {
-        if (cancelled) return
+        if (cancelled || budget === saved.current) return
         try {
           await saveBudget(budget)
+          if (current === session.current) saved.current = budget
           if (!cancelled) setSaveError(null)
         } catch (e) {
           if (cancelled) return
@@ -88,5 +127,5 @@ export function useBudget(userId: string | null) {
     }
   }, [userId, budget])
 
-  return { budget, update, load, reload, reset, loadError, reloading, saveError }
+  return { budget, update, load, reload, reset, flush, loadError, reloading, saveError }
 }
