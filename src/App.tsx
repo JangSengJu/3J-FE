@@ -3,7 +3,7 @@ import AuthPage from './pages/AuthPage'
 import ResourceDashboard from './pages/ResourceDashboard'
 import RecommendPage from './pages/RecommendPage'
 import Nav, { type Tab } from './pages/Nav'
-import { restoreSession, signOut } from './api/auth'
+import { fetchMe, prepareSession, signOut } from './api/auth'
 import { setUnauthorizedHandler } from './api/client'
 import { useBudget } from './hooks/useBudget'
 import Alert from './components/Alert'
@@ -35,11 +35,22 @@ function App() {
   // 앱 시작 시 401 핸들러 등록 및 세션 복구
   useEffect(() => {
     setUnauthorizedHandler(leave)
-    restoreSession()
-      .then((user) => (user ? enter(user.id) : undefined))
-      .finally(() => setBooting(false))
-    return () => setUnauthorizedHandler(null)
-  }, [enter, leave])
+    // 개발 모드에서 effect가 다시 실행되면 이전 실행은 중단해 중복 요청을 막음
+    let active = true
+    const restore = async () => {
+      if (!(await prepareSession()) || !active) return
+      // 대기 시간을 줄이려고 사용자와 예산을 동시에 조회
+      const [user, loadedBudget] = await Promise.all([fetchMe(), load()])
+      if (!active) return
+      if (!user) leave()
+      else if (loadedBudget) setUserId(user.id)
+    }
+    restore().finally(() => { if (active) setBooting(false) })
+    return () => {
+      active = false
+      setUnauthorizedHandler(null)
+    }
+  }, [load, leave])
 
   // 남은 변경을 저장한 뒤 서버 로그아웃에 성공하면 화면을 로그아웃하고 실패하면 모달 표시
   const logout = async (discard = false) => {

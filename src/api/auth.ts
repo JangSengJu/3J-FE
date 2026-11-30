@@ -1,4 +1,4 @@
-import { request, setAccessToken, authedFetch, refreshAccessToken, ApiError } from './client'
+import { request, getAccessToken, setAccessToken, authedFetch, refreshAccessToken, ApiError } from './client'
 
 export interface ApiUser {
   id: string
@@ -29,11 +29,12 @@ export async function signOut() {
   setAccessToken(null)
 }
 
-// 새로고침 시 refresh 쿠키로 세션 복구
-export async function restoreSession(): Promise<ApiUser | null> {
-  if (!(await refreshAccessToken())) {
-    setAccessToken(null)
-    return null
-  }
+// 새로고침 시 저장된 토큰이 있으면 그대로 쓰고 없으면 refresh 쿠키로 재발급
+export async function prepareSession(): Promise<boolean> {
+  return Boolean(getAccessToken()) || refreshAccessToken()
+}
+
+// 로그인한 사용자 조회로 실패하면 null
+export async function fetchMe(): Promise<ApiUser | null> {
   try { return (await request<{ user: ApiUser }>('GET', '/api/auth/me')).user } catch { return null }
 }

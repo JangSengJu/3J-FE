@@ -22,7 +22,7 @@ let onUnauthorized: (() => void) | null = null
 let refreshing: Promise<boolean> | null = null
 
 // 액세스 토큰은 localStorage 에 보관
-const getAccessToken = () => localStorage.getItem(TOKEN_KEY)
+export const getAccessToken = () => localStorage.getItem(TOKEN_KEY)
 export const setAccessToken = (t: string | null) => {
   if (t) localStorage.setItem(TOKEN_KEY, t)
   else localStorage.removeItem(TOKEN_KEY)
@@ -70,10 +70,13 @@ export function refreshAccessToken(): Promise<boolean> {
   return refreshing
 }
 
+// 401 이어도 재발급을 시도하지 않는 인증 요청
+const NO_REFRESH = ['/api/auth/signup', '/api/auth/signin', '/api/auth/refresh', '/api/auth/signout']
+
 // 401 이면 refresh 후 재시도 실패하면 로그아웃 처리
 export async function authedFetch(path: string, method: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   let res = await send(path, method, body, signal)
-  if (res.status === 401 && !path.startsWith('/api/auth/')) {
+  if (res.status === 401 && !NO_REFRESH.includes(path)) {
     if (await refreshAccessToken()) res = await send(path, method, body, signal)
     else {
       setAccessToken(null)
