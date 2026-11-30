@@ -8,6 +8,7 @@ import { setUnauthorizedHandler } from './api/client'
 import { useBudget } from './hooks/useBudget'
 import Alert from './components/Alert'
 import LogoutErrorModal from './components/LogoutErrorModal'
+import Loading from './components/Loading'
 
 // 최상위 컴포넌트로 로그인 상태와 탭을 관리
 function App() {
@@ -60,8 +61,8 @@ function App() {
     }
   }
 
-  // 세션 확인 중에는 빈 화면, 비로그인 시 인증 화면
-  if (booting) return null
+  // 세션 확인 중에는 로딩 화면, 비로그인 시 인증 화면
+  if (booting) return <Loading />
   if (!userId) return <AuthPage onAuth={enter} />
 
   return (
