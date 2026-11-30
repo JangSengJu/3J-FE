@@ -76,7 +76,11 @@ export function useBudget(userId: string | null) {
       const target = latest.current
       try {
         await saveBudget(target)
-        if (current === session.current) saved.current = target
+        if (current === session.current) {
+          saved.current = target
+          // 대기 중인 자동 재시도는 저장할 것이 없어 알림을 지우지 않으므로 여기서 해제
+          setSaveError(null)
+        }
       } catch {
         ok = false
       }
