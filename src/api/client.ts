@@ -55,17 +55,21 @@ const send = (path: string, method: string, body?: unknown, signal?: AbortSignal
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 
+// 서버가 refresh 쿠키를 거절한 상태 코드
+const REJECTED = [400, 401, 403]
+
 // 동시에 여러 요청이 401 이어도 refresh 는 한 번만 수행
+// 세션이 끝났으면 false를 반환하고, 네트워크나 서버 장애는 세션이 남아 있을 수 있으므로 에러 발생
 export function refreshAccessToken(): Promise<boolean> {
   refreshing ??= fetch(`${BASE}/api/auth/refresh`, { method: 'POST', credentials: 'include' })
     .then(async (res) => {
-      if (!res.ok) return false
+      if (REJECTED.includes(res.status)) return false
+      if (!res.ok) throw new ApiError(`로그인 상태를 확인하지 못했어요 (${res.status})`, res.status)
       const json = (await res.json()) as Envelope<{ accessToken: string }>
       const token = json.data?.accessToken ?? null
       setAccessToken(token)
       return Boolean(token)
     })
-    .catch(() => false)
     .finally(() => { refreshing = null })
   return refreshing
 }
@@ -73,7 +77,7 @@ export function refreshAccessToken(): Promise<boolean> {
 // 401 이어도 재발급을 시도하지 않는 인증 요청
 const NO_REFRESH = ['/api/auth/signup', '/api/auth/signin', '/api/auth/refresh', '/api/auth/signout']
 
-// 401 이면 refresh 후 재시도 실패하면 로그아웃 처리
+// 401 이면 refresh 후 재시도하고, 세션이 끝났으면 로그아웃 처리
 export async function authedFetch(path: string, method: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
   let res = await send(path, method, body, signal)
   if (res.status === 401 && !NO_REFRESH.includes(path)) {
