@@ -164,7 +164,7 @@ export default function RecommendPage({ budget }: { budget: Budget }) {
 
           {recs.length === 0 ? (
             <section className="d-card" style={{ marginTop: 20 }}>
-              <p className="d-desc">현재 구성에서는 규칙 기반으로 찾은 절감 후보가 없어요.</p>
+              <p className="d-desc">현재 구성에서는 {fallback ? '규칙 기반으로' : 'AI 분석으로'} 찾은 절감 후보가 없어요.</p>
             </section>
           ) : (
             <div className="d-grid d-recs">
