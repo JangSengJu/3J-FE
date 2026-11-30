@@ -1,4 +1,4 @@
-import { request, getAccessToken, setAccessToken, authedFetch, refreshAccessToken, claimSession, checkAccount, ApiError } from './client'
+import { request, getAccessToken, setAccessToken, authedFetch, refreshAccessToken, claimSession, checkAccount, timeoutSignal, ApiError } from './client'
 
 export interface ApiUser {
   id: string
@@ -19,7 +19,7 @@ export async function signIn(id: string, password: string) {
 
 // 서버 로그아웃에 성공해야 토큰을 삭제하고 실패하면 ApiError 발생
 export async function signOut() {
-  const send = () => authedFetch('/api/auth/signout', 'POST')
+  const send = () => authedFetch('/api/auth/signout', 'POST', undefined, timeoutSignal())
   let res = await send()
   if (res.status === 401) {
     // 액세스 토큰이 만료됐으면 재발급 후 다시 시도하고, 재발급도 안 되면 이미 끝난 세션

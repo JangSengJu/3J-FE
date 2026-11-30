@@ -1,4 +1,4 @@
-import { request } from './client'
+import { request, timeoutSignal } from './client'
 import { emptyBudget, type Budget, type BillingUnit, type Resource } from '../data/catalog'
 
 interface ResourceDto {
@@ -51,5 +51,5 @@ export async function fetchBudget(): Promise<Budget> {
   }
 }
 
-// 예산 저장
-export const saveBudget = (b: Budget) => request<unknown>('PUT', '/api/budget', toDto(b))
+// 예산을 저장하며, 응답이 없으면 뒤의 저장과 로그아웃이 멈추지 않도록 시간 제한
+export const saveBudget = (b: Budget) => request<unknown>('PUT', '/api/budget', toDto(b), timeoutSignal())

@@ -18,6 +18,9 @@ export class ApiError extends Error {
 
 const TOKEN_KEY = 'accessToken'
 const USER_KEY = 'userId'
+// 응답이 없는 요청을 중단하기까지의 시간
+const TIMEOUT_MS = 15_000
+export const timeoutSignal = () => AbortSignal.timeout(TIMEOUT_MS)
 
 let onUnauthorized: (() => void) | null = null
 let onAccountChange: (() => void) | null = null
@@ -85,7 +88,7 @@ const REJECTED = [400, 401, 403]
 // 동시에 여러 요청이 401 이어도 refresh 는 한 번만 수행
 // 세션이 끝났으면 false를 반환하고, 네트워크나 서버 장애는 세션이 남아 있을 수 있으므로 에러 발생
 export function refreshAccessToken(): Promise<boolean> {
-  refreshing ??= fetch(`${BASE}/api/auth/refresh`, { method: 'POST', credentials: 'include' })
+  refreshing ??= fetch(`${BASE}/api/auth/refresh`, { method: 'POST', credentials: 'include', signal: timeoutSignal() })
     .then(async (res) => {
       if (REJECTED.includes(res.status)) return false
       if (!res.ok) throw new ApiError(`로그인 상태를 확인하지 못했어요 (${res.status})`, res.status)
