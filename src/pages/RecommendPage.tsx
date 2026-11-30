@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { KIND_LABEL, buildRecommendations, type Recommendation } from '../data/recommend'
@@ -90,6 +90,12 @@ export default function RecommendPage({ budget }: { budget: Budget }) {
   const [reportText, setReportText] = useState('')
   const [reportLoading, setReportLoading] = useState(false)
   const [reportError, setReportError] = useState(false)
+  // 마지막 분석에 사용한 예산
+  const [analyzed, setAnalyzed] = useState<Budget | null>(null)
+  const controller = useRef<AbortController | null>(null)
+
+  // 로그아웃 등으로 화면이 사라지면 진행 중인 요청 취소
+  useEffect(() => () => controller.current?.abort(), [])
 
   // 현재 비용, 절감 합계, 적용 후 예상 비용
   const total = round2(resources.reduce((s, r) => s + r.cost, 0))
@@ -98,30 +104,34 @@ export default function RecommendPage({ budget }: { budget: Budget }) {
 
   // AI 분석을 실행해 추천을 받은 뒤 보고서 생성
   const run = async () => {
+    const { signal } = (controller.current = new AbortController())
     setRunning(true)
     setError('')
     setReportText('')
     setReportError(false)
     let result: Recommendation[]
     try {
-      const res = await fetchRecommendations(budget)
+      const res = await fetchRecommendations(budget, signal)
       result = res.recommendations
       setFallback(res.fallback)
     } catch (e) {
+      if (signal.aborted) return
       // 서버 호출 실패 시 로컬 규칙 기반 추천으로 대체
       result = buildRecommendations(resources)
       setFallback(true)
       setError(e instanceof Error ? e.message : '')
     }
+    if (signal.aborted) return
     setRecs(result)
+    setAnalyzed(budget)
     setRunning(false)
 
     // 보고서는 스트리밍으로 받아 실시간 표시
     setReportLoading(true)
     try {
-      await streamReport(budget, result, setReportText)
+      await streamReport(budget, result, setReportText, signal)
     } catch {
-      setReportError(true)
+      if (!signal.aborted) setReportError(true)
     } finally {
       setReportLoading(false)
     }
@@ -149,6 +159,7 @@ export default function RecommendPage({ budget }: { budget: Budget }) {
 
       {recs && (
         <>
+          {analyzed !== budget && <p className="d-note d-fallback" role="status">분석 이후 예산 정보가 바뀌었어요. 최신 결과를 보려면 AI 분석을 다시 실행해 주세요.</p>}
           {fallback && <p className="d-note d-fallback">AI 분석을 사용할 수 없어 규칙 기반 폴백 결과로 표시하고 있어요.{error && ` (${error})`}</p>}
           <SummaryCards recs={recs} limit={limit} total={total} saving={saving} rest={rest} />
 

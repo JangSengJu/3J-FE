@@ -13,9 +13,9 @@ const toInput = (b: Budget) => ({
 })
 
 // AI 절감 추천 요청
-export async function fetchRecommendations(b: Budget): Promise<{ recommendations: Recommendation[]; fallback: boolean }> {
+export async function fetchRecommendations(b: Budget, signal?: AbortSignal): Promise<{ recommendations: Recommendation[]; fallback: boolean }> {
   const data = await request<{ recommendations?: Recommendation[]; fallback?: boolean }>(
-    'POST', '/api/ai/recommend', { input: toInput(b) },
+    'POST', '/api/ai/recommend', { input: toInput(b) }, signal,
   )
   return { recommendations: data.recommendations ?? [], fallback: Boolean(data.fallback) }
 }
@@ -30,8 +30,8 @@ const chunkText = (data: string) => {
 }
 
 // SSE 보고서를 청크 단위로 받아 누적 텍스트를 onText에 전달
-export async function streamReport(b: Budget, recs: Recommendation[], onText: (text: string) => void): Promise<void> {
-  const res = await authedFetch('/api/ai/report', 'POST', { input: toInput(b), recommendations: recs })
+export async function streamReport(b: Budget, recs: Recommendation[], onText: (text: string) => void, signal?: AbortSignal): Promise<void> {
+  const res = await authedFetch('/api/ai/report', 'POST', { input: toInput(b), recommendations: recs }, signal)
   if (!res.ok || !res.body) throw new Error(`보고서 생성에 실패했어요 (${res.status})`)
 
   // 응답 스트림을 텍스트로 읽고 빈 줄 기준으로 이벤트 분리
