@@ -31,7 +31,8 @@ export function buildRecommendations(resources: Resource[]): Recommendation[] {
     const cur = options.find((o) => o.option === r.option)
 
     // 유휴 리소스는 한 단계 낮은 사양 추천
-    if (cur && r.unit === 'hour' && idle && r.usage !== '>20%') {
+    // ECS 옵션은 vCPU와 메모리라는 서로 다른 항목이라 사양 축소 대상에서 제외
+    if (cur && r.type !== 'ECS' && r.unit === 'hour' && idle && r.usage !== '>20%') {
       const cheaper = options
         .filter((o) => o.unit === 'hour' && o.price < cur.price && !o.option.startsWith('노드') === !cur.option.startsWith('노드'))
         .sort((a, b) => b.price - a.price)[0]
@@ -75,12 +76,15 @@ export function buildRecommendations(resources: Resource[]): Recommendation[] {
   }
 
   // 절감액 큰 순으로 정렬 후 개수 제한 적용
+  // 같은 리소스의 절감안은 함께 적용한 금액이 아니므로 합산되지 않게 하나만 남김
+  const picked = new Set<string>()
   const count: Partial<Record<Action, number>> = {}
   return out
     .sort((a, b) => b.savings - a.savings)
     .filter((x) => {
       const n = count[x.action] ?? 0
-      if (n >= MAX_PER_ACTION) return false
+      if (n >= MAX_PER_ACTION || picked.has(x.target)) return false
+      picked.add(x.target)
       count[x.action] = n + 1
       return true
     })
