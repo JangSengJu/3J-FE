@@ -4,7 +4,7 @@ import ResourceDashboard from './pages/ResourceDashboard'
 import RecommendPage from './pages/RecommendPage'
 import Nav, { type Tab } from './pages/Nav'
 import { fetchMe, prepareSession, signOut } from './api/auth'
-import { setUnauthorizedHandler } from './api/client'
+import { checkAccount, setAccountChangeHandler, setUnauthorizedHandler } from './api/client'
 import { useBudget } from './hooks/useBudget'
 import Alert from './components/Alert'
 import LogoutErrorModal from './components/LogoutErrorModal'
@@ -41,6 +41,20 @@ function App() {
     setUserId(null)
     setTab('dashboard')
     setLogoutError(null)
+  }, [reset])
+
+  // 다른 탭에서 로그인 상태가 바뀌면 이전 계정의 화면을 버리고 다시 불러옴
+  useEffect(() => {
+    setAccountChangeHandler(() => {
+      // 이전 계정의 변경은 저장할 수 없으므로 초기화해 이탈 경고를 띄우지 않음
+      reset()
+      window.location.reload()
+    })
+    window.addEventListener('storage', checkAccount)
+    return () => {
+      window.removeEventListener('storage', checkAccount)
+      setAccountChangeHandler(null)
+    }
   }, [reset])
 
   // 앱 시작 시 401 핸들러 등록 및 세션 복구
