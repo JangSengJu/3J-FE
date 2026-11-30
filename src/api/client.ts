@@ -17,17 +17,39 @@ export class ApiError extends Error {
 }
 
 const TOKEN_KEY = 'accessToken'
+const USER_KEY = 'userId'
 
 let onUnauthorized: (() => void) | null = null
+let onAccountChange: (() => void) | null = null
+// 이 탭의 화면에 로그인한 사용자
+let owner: string | null = null
 let refreshing: Promise<boolean> | null = null
 
 // 액세스 토큰은 localStorage 에 보관
 export const getAccessToken = () => localStorage.getItem(TOKEN_KEY)
 export const setAccessToken = (t: string | null) => {
   if (t) localStorage.setItem(TOKEN_KEY, t)
-  else localStorage.removeItem(TOKEN_KEY)
+  else {
+    localStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(USER_KEY)
+    owner = null
+  }
 }
 export const setUnauthorizedHandler = (fn: (() => void) | null) => { onUnauthorized = fn }
+export const setAccountChangeHandler = (fn: (() => void) | null) => { onAccountChange = fn }
+
+// 토큰은 모든 탭이 함께 쓰므로, 이 탭의 사용자를 따로 기억해 계정이 바뀌었는지 확인
+export const claimSession = (userId: string) => {
+  owner = userId
+  localStorage.setItem(USER_KEY, userId)
+}
+
+// 다른 탭에서 로그아웃했거나 다른 계정으로 로그인했으면 핸들러를 호출하고 true 반환
+export const checkAccount = () => {
+  if (owner === null || localStorage.getItem(USER_KEY) === owner) return false
+  onAccountChange?.()
+  return true
+}
 
 // 서버 에러 응답에서 메시지 추출
 const errorMessage = (error: unknown, fallback: string) => {
@@ -45,15 +67,17 @@ const headers = (json: boolean): HeadersInit => {
   }
 }
 
-// 쿠키를 포함해 요청 전송
-const send = (path: string, method: string, body?: unknown, signal?: AbortSignal) =>
-  fetch(`${BASE}${path}`, {
+// 쿠키를 포함해 요청을 전송하며, 계정이 바뀌었으면 다른 계정의 토큰으로 보내지 않도록 중단
+const send = async (path: string, method: string, body?: unknown, signal?: AbortSignal) => {
+  if (checkAccount()) throw new ApiError('다른 탭에서 로그인 상태가 바뀌었어요', 401)
+  return fetch(`${BASE}${path}`, {
     method,
     headers: headers(body !== undefined),
     credentials: 'include',
     signal,
     body: body === undefined ? undefined : JSON.stringify(body),
   })
+}
 
 // 서버가 refresh 쿠키를 거절한 상태 코드
 const REJECTED = [400, 401, 403]
@@ -82,7 +106,7 @@ export async function authedFetch(path: string, method: string, body?: unknown, 
   let res = await send(path, method, body, signal)
   if (res.status === 401 && !NO_REFRESH.includes(path)) {
     if (await refreshAccessToken()) res = await send(path, method, body, signal)
-    else {
+    else if (!checkAccount()) {
       setAccessToken(null)
       onUnauthorized?.()
     }
