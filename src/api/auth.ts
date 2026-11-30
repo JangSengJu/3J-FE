@@ -23,6 +23,9 @@ export async function signOut() {
 
 // 새로고침 시 refresh 쿠키로 세션 복구
 export async function restoreSession(): Promise<ApiUser | null> {
-  if (!(await refreshAccessToken())) return null
+  if (!(await refreshAccessToken())) {
+    setAccessToken(null)
+    return null
+  }
   try { return (await request<{ user: ApiUser }>('GET', '/api/auth/me')).user } catch { return null }
 }

@@ -16,11 +16,17 @@ export class ApiError extends Error {
   }
 }
 
-let accessToken: string | null = null
+const TOKEN_KEY = 'accessToken'
+
 let onUnauthorized: (() => void) | null = null
 let refreshing: Promise<boolean> | null = null
 
-export const setAccessToken = (t: string | null) => { accessToken = t }
+// 액세스 토큰은 localStorage 에 보관
+const getAccessToken = () => localStorage.getItem(TOKEN_KEY)
+export const setAccessToken = (t: string | null) => {
+  if (t) localStorage.setItem(TOKEN_KEY, t)
+  else localStorage.removeItem(TOKEN_KEY)
+}
 export const setUnauthorizedHandler = (fn: (() => void) | null) => { onUnauthorized = fn }
 
 // 서버 에러 응답에서 메시지 추출
@@ -31,10 +37,13 @@ const errorMessage = (error: unknown, fallback: string) => {
 }
 
 // 공통 요청 헤더 생성
-const headers = (json: boolean): HeadersInit => ({
-  ...(json ? { 'Content-Type': 'application/json' } : {}),
-  ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-})
+const headers = (json: boolean): HeadersInit => {
+  const token = getAccessToken()
+  return {
+    ...(json ? { 'Content-Type': 'application/json' } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  }
+}
 
 // 쿠키를 포함해 요청 전송
 const send = (path: string, method: string, body?: unknown, signal?: AbortSignal) =>
@@ -52,8 +61,9 @@ export function refreshAccessToken(): Promise<boolean> {
     .then(async (res) => {
       if (!res.ok) return false
       const json = (await res.json()) as Envelope<{ accessToken: string }>
-      accessToken = json.data?.accessToken ?? null
-      return Boolean(accessToken)
+      const token = json.data?.accessToken ?? null
+      setAccessToken(token)
+      return Boolean(token)
     })
     .catch(() => false)
     .finally(() => { refreshing = null })
@@ -66,7 +76,7 @@ export async function authedFetch(path: string, method: string, body?: unknown, 
   if (res.status === 401 && !path.startsWith('/api/auth/')) {
     if (await refreshAccessToken()) res = await send(path, method, body, signal)
     else {
-      accessToken = null
+      setAccessToken(null)
       onUnauthorized?.()
     }
   }
