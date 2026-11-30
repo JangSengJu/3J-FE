@@ -18,6 +18,7 @@ const tabFromUrl = (): Tab => (window.location.hash === SAVINGS_HASH ? 'recommen
 function App() {
   const [userId, setUserId] = useState<string | null>(null)
   const [booting, setBooting] = useState(true)
+  const [bootError, setBootError] = useState(false)
   const [tab, setTab] = useState<Tab>(tabFromUrl)
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState<'save' | 'signout' | null>(null)
@@ -55,7 +56,10 @@ function App() {
       if (!user) leave()
       else if (loadedBudget) setUserId(user.id)
     }
-    restore().finally(() => { if (active) setBooting(false) })
+    restore()
+      // 장애로 세션을 확인하지 못하면 로그인 화면 대신 오류 안내
+      .catch(() => { if (active) setBootError(true) })
+      .finally(() => { if (active) setBooting(false) })
     return () => {
       active = false
       setUnauthorizedHandler(null)
@@ -84,6 +88,24 @@ function App() {
 
   // 세션 확인 중에는 로딩 화면, 비로그인 시 인증 화면
   if (booting) return <Loading />
+  if (bootError) {
+    return (
+      <div className="c-page dash">
+        <div className="d-wrap">
+          <Alert
+            title="연결 실패"
+            action={
+              <button type="button" className="d-pill solid" onClick={() => window.location.reload()}>
+                다시 시도
+              </button>
+            }
+          >
+            로그인 상태를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.
+          </Alert>
+        </div>
+      </div>
+    )
+  }
   if (!userId) return <AuthPage onAuth={enter} />
 
   return (

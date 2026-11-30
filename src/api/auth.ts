@@ -34,7 +34,12 @@ export async function prepareSession(): Promise<boolean> {
   return Boolean(getAccessToken()) || refreshAccessToken()
 }
 
-// 로그인한 사용자 조회로 실패하면 null
+// 로그인한 사용자를 조회하며, 인증이 거절되면 null이고 장애는 에러 발생
 export async function fetchMe(): Promise<ApiUser | null> {
-  try { return (await request<{ user: ApiUser }>('GET', '/api/auth/me')).user } catch { return null }
+  try {
+    return (await request<{ user: ApiUser }>('GET', '/api/auth/me')).user
+  } catch (e) {
+    if (e instanceof ApiError && [401, 403, 404].includes(e.status)) return null
+    throw e
+  }
 }
