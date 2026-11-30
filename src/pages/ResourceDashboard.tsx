@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import AddResourceModal from './AddResourceModal'
+import Alert from '../components/Alert'
+import CardHeader from '../components/CardHeader'
 import { MAX_RESOURCES, type Budget, type Resource } from '../data/catalog'
-
-// 금액 표시 및 반올림 헬퍼
-const fmt = (n: number) => `$${n.toFixed(2)}`
-const round2 = (n: number) => Math.round(n * 100) / 100
+import { formatUsd, totalCost } from '../utils/money'
 
 interface Props {
   userId: string
@@ -18,17 +17,15 @@ function SummaryCard({ total, limit, count }: { total: number; limit: number; co
   const left = limit - total
   return (
     <section className={`d-card d-hero${over ? ' over' : ''}`}>
-      <div className="d-cardhead">
-        <div>
-          <h2>월 예상 요금</h2>
-          <p>Monthly estimate · {count} resources</p>
-        </div>
-        <span className="d-badge light">{over ? '위험' : '안정'}</span>
-      </div>
-      <strong className="d-big">{fmt(total)}</strong>
+      <CardHeader
+        title="월 예상 요금"
+        sub={`Monthly estimate · ${count} resources`}
+        action={<span className="d-badge light">{over ? '위험' : '안정'}</span>}
+      />
+      <strong className="d-big">{formatUsd(total)}</strong>
       <div className="d-foot">
-        <span>한도 {fmt(limit)}</span>
-        <span>{over ? `초과 ${fmt(-left)}` : `여유 ${fmt(left)}`}</span>
+        <span>한도 {formatUsd(limit)}</span>
+        <span>{over ? `초과 ${formatUsd(-left)}` : `여유 ${formatUsd(left)}`}</span>
       </div>
     </section>
   )
@@ -49,12 +46,7 @@ function BudgetCard({ limit, total, onApply }: { limit: number; total: number; o
 
   return (
     <section className="d-card">
-      <div className="d-cardhead">
-        <div>
-          <h2>예산 한도</h2>
-          <p>월 예산 한도 (USD)</p>
-        </div>
-      </div>
+      <CardHeader title="예산 한도" sub="월 예산 한도 (USD)" />
       <div className="d-inline">
         <input
           id="budget"
@@ -86,12 +78,7 @@ interface TableProps {
 function ResourceTable({ resources, notes, total, onNote, onRemove }: TableProps) {
   return (
     <section className="d-card d-wide">
-      <div className="d-cardhead">
-        <div>
-          <h2>리소스 목록</h2>
-          <p>{resources.length} items</p>
-        </div>
-      </div>
+      <CardHeader title="리소스 목록" sub={`${resources.length} items`} />
       <div className="d-scroll">
         <table className="d-table">
           <thead>
@@ -124,7 +111,7 @@ function ResourceTable({ resources, notes, total, onNote, onRemove }: TableProps
                       onChange={(e) => onNote(r.name, e.target.value)}
                     />
                   </td>
-                  <td>{fmt(r.cost)}</td>
+                  <td>{formatUsd(r.cost)}</td>
                   <td>
                     <button type="button" className="d-link" onClick={() => onRemove(r)}>삭제</button>
                   </td>
@@ -136,7 +123,7 @@ function ResourceTable({ resources, notes, total, onNote, onRemove }: TableProps
       </div>
       <div className="d-sum">
         <span>합계 (월 예상)</span>
-        <b>{fmt(total)}</b>
+        <b>{formatUsd(total)}</b>
       </div>
     </section>
   )
@@ -147,7 +134,7 @@ export default function ResourceDashboard({ userId, budget, onChange, onAnalyze 
   const [adding, setAdding] = useState(false)
 
   // 총 비용과 예산 초과 여부
-  const total = round2(resources.reduce((s, r) => s + r.cost, 0))
+  const total = totalCost(resources)
   const over = total > limit
 
   // 리소스 추가
@@ -180,11 +167,12 @@ export default function ResourceDashboard({ userId, budget, onChange, onAnalyze 
       </header>
 
       {over && (
-        <div className="d-alert" role="alert">
-          <b>예산 초과</b>
-          <span>월 예상 요금이 한도를 {fmt(total - limit)} 초과했어요.</span>
-          <button type="button" className="d-pill solid" onClick={onAnalyze}>절감 추천 확인</button>
-        </div>
+        <Alert
+          title="예산 초과"
+          action={<button type="button" className="d-pill solid" onClick={onAnalyze}>절감 추천 확인</button>}
+        >
+          월 예상 요금이 한도를 {formatUsd(total - limit)} 초과했어요.
+        </Alert>
       )}
 
       <div className="d-grid">
@@ -192,12 +180,7 @@ export default function ResourceDashboard({ userId, budget, onChange, onAnalyze 
         <BudgetCard limit={limit} total={total} onApply={(n) => onChange({ limit: n })} />
 
         <section className="d-card">
-          <div className="d-cardhead">
-            <div>
-              <h2>사용 용도</h2>
-              <p>Purpose</p>
-            </div>
-          </div>
+          <CardHeader title="사용 용도" sub="Purpose" />
           <textarea
             className="d-input d-area"
             rows={4}
@@ -211,12 +194,7 @@ export default function ResourceDashboard({ userId, budget, onChange, onAnalyze 
         <ResourceTable resources={resources} notes={notes} total={total} onNote={setNote} onRemove={remove} />
 
         <section className="d-card d-cta">
-          <div className="d-cardhead">
-            <div>
-              <h2>절감 분석</h2>
-              <p>AI cost savings</p>
-            </div>
-          </div>
+          <CardHeader title="절감 분석" sub="AI cost savings" />
           <p className="d-desc">현재 리소스 구성을 분석해 예산 안에서 줄일 수 있는 비용을 찾아드려요.</p>
           <button type="button" className="d-pill solid full" onClick={onAnalyze}>
             절감 분석 실행

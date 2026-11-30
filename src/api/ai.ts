@@ -1,11 +1,12 @@
 import { authedFetch, request } from './client'
 import type { Budget } from '../data/catalog'
 import type { Recommendation } from '../data/recommend'
+import { totalCost } from '../utils/money'
 
 // 예산 데이터를 AI 요청 형식으로 변환
 const toInput = (b: Budget) => ({
   limit: b.limit,
-  total: Math.round(b.resources.reduce((s, r) => s + r.cost, 0) * 100) / 100,
+  total: totalCost(b.resources),
   purpose: b.purpose,
   resources: b.resources.map(({ id, name, type, cost, usage, need, meta }) => ({
     id, name, type, cost, usage, need, meta, note: b.notes[name] ?? '',

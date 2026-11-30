@@ -1,4 +1,5 @@
 // 3J 리소스 카탈로그이며 서울 리전 온디맨드 참고가를 USD로 표시
+import { round2 } from '../utils/money'
 
 export type BillingUnit =
   | 'hour' | 'lcu_hour' | 'month' | 'gb_month'
@@ -115,7 +116,7 @@ export const emptyBudget = (): Budget => ({ resources: [], limit: DEFAULT_LIMIT,
 // 월 비용을 계산해 소수점 둘째 자리까지 반올림
 export const calcCost = (price: number, unit: BillingUnit, qty: number) => {
   const free = FREE_TIER[unit] ?? 0
-  return Math.round(Math.max(0, qty - free) * price * 100) / 100
+  return round2(Math.max(0, qty - free) * price)
 }
 
 // 이름을 입력하지 않으면 유형과 사양을 소문자로 이어 붙이고 영문과 숫자 외의 문자는 하이픈으로 변경

@@ -1,4 +1,5 @@
 import { CATALOG, HOUR_PRESETS, calcCost, type Resource, type ResourceType } from './catalog'
+import { round2 } from '../utils/money'
 
 export type Kind = 'cost' | 'performance' | 'reliability' | 'security' | 'scalability' | 'architecture' | 'other'
 export type Action = 'downsizing' | 'deletion' | 'migration' | 'reserved' | 'consolidation' | 'scaleup' | 'tier' | 'rightsizing' | 'other'
@@ -20,7 +21,6 @@ export interface Recommendation {
 // 전체 추천 개수와 유형별 개수 제한
 const MAX_RECS = 15
 const MAX_PER_ACTION = 3
-const r2 = (n: number) => Math.round(n * 100) / 100
 
 // AI 연동 전 규칙 기반 폴백 추천
 export function buildRecommendations(resources: Resource[]): Recommendation[] {
@@ -39,7 +39,7 @@ export function buildRecommendations(resources: Resource[]): Recommendation[] {
         const next = calcCost(cheaper.price, 'hour', r.qty)
         out.push({
           title: `${r.name} 사양 축소 (${cur.option} → ${cheaper.option})`,
-          target: r.name, savings: r2(r.cost - next), action: 'downsizing', kind: 'cost',
+          target: r.name, savings: round2(r.cost - next), action: 'downsizing', kind: 'cost',
           grounds: [`사용률 ${r.usage} / 필요도 ${r.need} — 용도 대비 사양이 과함`, '한 단계 아래 사양으로 전환 시 요금 감소'],
         })
       }
@@ -49,7 +49,7 @@ export function buildRecommendations(resources: Resource[]): Recommendation[] {
       const h = HOUR_PRESETS[1].hours
       out.push({
         title: `${r.name} 사용 시간 축소 (평일 9–18)`,
-        target: r.name, savings: r2(r.cost * (1 - h / 730)), action: 'rightsizing', kind: 'cost',
+        target: r.name, savings: round2(r.cost * (1 - h / 730)), action: 'rightsizing', kind: 'cost',
         grounds: ['24시간 상시 가동이지만 대부분 유휴 상태', `사용 시간을 ${h}시간으로 줄이면 시간당 과금 비용이 비례해 감소`],
       })
     }
@@ -57,7 +57,7 @@ export function buildRecommendations(resources: Resource[]): Recommendation[] {
     if (r.unit === 'hour' && !idle && r.qty >= 730 && r.cost > 0) {
       out.push({
         title: `${r.name} 1년 약정(Savings Plans) 검토`,
-        target: r.name, savings: r2(r.cost * 0.3), action: 'reserved', kind: 'cost',
+        target: r.name, savings: round2(r.cost * 0.3), action: 'reserved', kind: 'cost',
         grounds: ['항상 필요한 상시 가동 리소스', '약정 할인 적용 시 약 30% 절감 가능 (추정치)'],
       })
     }
@@ -67,7 +67,7 @@ export function buildRecommendations(resources: Resource[]): Recommendation[] {
       if (ia) {
         out.push({
           title: `${r.name} Standard-IA 로 스토리지 클래스 변경`,
-          target: r.name, savings: r2(r.cost - calcCost(ia.price, 'gb_month', r.qty)), action: 'tier', kind: 'cost',
+          target: r.name, savings: round2(r.cost - calcCost(ia.price, 'gb_month', r.qty)), action: 'tier', kind: 'cost',
           grounds: ['접근이 드문 데이터는 저비용 클래스가 적합', 'Standard 대비 GB당 단가 약 50% 낮음'],
         })
       }
