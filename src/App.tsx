@@ -7,12 +7,15 @@ import { restoreSession, signOut } from './api/auth'
 import { setUnauthorizedHandler } from './api/client'
 import { useBudget } from './hooks/useBudget'
 import Alert from './components/Alert'
+import LogoutErrorModal from './components/LogoutErrorModal'
 
 // 최상위 컴포넌트로 로그인 상태와 탭을 관리
 function App() {
   const [userId, setUserId] = useState<string | null>(null)
   const [booting, setBooting] = useState(true)
   const [tab, setTab] = useState<Tab>('dashboard')
+  const [loggingOut, setLoggingOut] = useState(false)
+  const [logoutError, setLogoutError] = useState(false)
   const { budget, update, load, reload, reset, loadError, reloading, saveError } = useBudget(userId)
 
   // 로그인할 때 예산을 불러온 뒤 사용자 설정
@@ -25,6 +28,7 @@ function App() {
     reset()
     setUserId(null)
     setTab('dashboard')
+    setLogoutError(false)
   }, [reset])
 
   // 앱 시작 시 401 핸들러 등록 및 세션 복구
@@ -36,10 +40,18 @@ function App() {
     return () => setUnauthorizedHandler(null)
   }, [enter, leave])
 
-  // 서버 로그아웃이 실패해도 화면은 로그아웃
+  // 서버 로그아웃에 성공하면 화면을 로그아웃하고 실패하면 모달 표시
   const logout = async () => {
-    await signOut().catch(() => undefined)
-    leave()
+    setLoggingOut(true)
+    setLogoutError(false)
+    try {
+      await signOut()
+      leave()
+    } catch {
+      setLogoutError(true)
+    } finally {
+      setLoggingOut(false)
+    }
   }
 
   // 세션 확인 중에는 빈 화면, 비로그인 시 인증 화면
@@ -48,7 +60,8 @@ function App() {
 
   return (
     <div className="c-page dash">
-      <Nav tab={tab} onTab={setTab} userId={userId} onLogout={logout} />
+      <Nav tab={tab} onTab={setTab} userId={userId} onLogout={logout} loggingOut={loggingOut} />
+      {logoutError && <LogoutErrorModal onRetry={logout} onClose={() => setLogoutError(false)} />}
       {saveError && (
         <Alert title="저장 실패">
           변경 사항을 서버에 저장하지 못했어요.{' '}
