@@ -39,6 +39,8 @@ export async function streamReport(b: Budget, recs: Recommendation[], onText: (t
   const reader = res.body.pipeThrough(new TextDecoderStream()).getReader()
   let buf = ''
   let text = ''
+  // 서버는 정상 완료일 때만 [DONE]을 보냄
+  let completed = false
   for (;;) {
     const { done, value } = await reader.read()
     if (done) break
@@ -47,10 +49,15 @@ export async function streamReport(b: Budget, recs: Recommendation[], onText: (t
     // 아직 덜 받은 마지막 조각은 버퍼에 보관
     buf = events.pop() ?? ''
     for (const ev of events) {
-      const data = ev.split(/\r?\n/).filter((l) => l.startsWith('data:')).map((l) => l.slice(5).replace(/^ /, '')).join('\n')
+      const lines = ev.split(/\r?\n/)
+      // 서버가 생성 중 실패를 알리는 이벤트는 본문에 넣지 않고 에러 처리
+      if (lines.some((l) => /^event: ?error$/.test(l))) throw new Error('보고서 생성에 실패했어요')
+      const data = lines.filter((l) => l.startsWith('data:')).map((l) => l.slice(5).replace(/^ /, '')).join('\n')
+      if (data === '[DONE]') completed = true
       if (!data || data === '[DONE]') continue
       text += chunkText(data)
       onText(text)
     }
   }
+  if (!completed) throw new Error('보고서가 완성되기 전에 연결이 끊겼어요')
 }

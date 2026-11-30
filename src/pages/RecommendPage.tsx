@@ -70,9 +70,10 @@ function AiReport({ text, loading, error }: { text: string; loading: boolean; er
     <section className="d-card c-report d-report">
       <header><span>AI 보고서</span></header>
       {error && !text && <p className="d-desc">AI 보고서를 생성하지 못했어요. 잠시 후 다시 시도해 주세요.</p>}
+      {error && text && <p className="d-error" role="alert">보고서가 끝까지 생성되지 않았어요. AI 분석을 다시 실행해 주세요.</p>}
       {text && <div style={{ overflowX: 'auto' }}><Markdown remarkPlugins={[remarkGfm]}>{text}</Markdown></div>}
       {loading && <p className="d-note">생성 중…</p>}
-      {text && !loading && (
+      {text && !loading && !error && (
         <div className="pdf"><button type="button" className="d-pill solid" onClick={() => window.print()}>PDF 내보내기</button></div>
       )}
     </section>
