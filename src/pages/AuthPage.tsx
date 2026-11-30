@@ -117,14 +117,6 @@ export default function AuthPage({ onAuth }: Props) {
                 onChange={(e) => setPassword(e.target.value)}
               />
             </FormField>
-            {!signUp && (
-              <div className="c-authrow">
-                <label className="c-check">
-                  <input type="checkbox" /> 30일 동안 로그인 유지
-                </label>
-                <button type="button" className="c-link">비밀번호 찾기</button>
-              </div>
-            )}
             {notice && <p className="c-notice" role="status">{notice}</p>}
             {error && <p className="c-error" role="alert">{error}</p>}
             <button type="submit" className="c-btn primary" disabled={busy}>{busy ? '처리 중…' : label}</button>
