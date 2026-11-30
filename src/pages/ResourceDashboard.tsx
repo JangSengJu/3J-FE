@@ -197,7 +197,7 @@ export default function ResourceDashboard({ userId, budget, onChange, onAnalyze 
           <CardHeader title="절감 분석" sub="AI cost savings" />
           <p className="d-desc">현재 리소스 구성을 분석해 예산 안에서 줄일 수 있는 비용을 찾아드려요.</p>
           <button type="button" className="d-pill solid full" onClick={onAnalyze}>
-            절감 분석 실행
+            절감 추천 보기
           </button>
         </section>
       </div>
