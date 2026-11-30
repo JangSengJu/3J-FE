@@ -10,14 +10,24 @@ import Alert from './components/Alert'
 import LogoutErrorModal from './components/LogoutErrorModal'
 import Loading from './components/Loading'
 
+// 새로고침해도 보던 탭이 유지되도록 URL 해시에 기록
+const SAVINGS_HASH = '#savings'
+const tabFromUrl = (): Tab => (window.location.hash === SAVINGS_HASH ? 'recommend' : 'dashboard')
+
 // 최상위 컴포넌트로 로그인 상태와 탭을 관리
 function App() {
   const [userId, setUserId] = useState<string | null>(null)
   const [booting, setBooting] = useState(true)
-  const [tab, setTab] = useState<Tab>('dashboard')
+  const [tab, setTab] = useState<Tab>(tabFromUrl)
   const [loggingOut, setLoggingOut] = useState(false)
   const [logoutError, setLogoutError] = useState<'save' | 'signout' | null>(null)
   const { budget, update, load, reload, reset, flush, loadError, reloading, saveError } = useBudget(userId)
+
+  // 탭이 바뀌면 방문 기록을 쌓지 않고 URL만 갱신
+  useEffect(() => {
+    const { pathname, search } = window.location
+    window.history.replaceState(null, '', `${pathname}${search}${tab === 'recommend' ? SAVINGS_HASH : ''}`)
+  }, [tab])
 
   // 로그인할 때 예산을 불러온 뒤 사용자 설정
   const enter = useCallback(async (id: string) => {
