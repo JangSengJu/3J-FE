@@ -4,14 +4,14 @@ import {
   autoName, calcCost, isHourly, qtyLabel, uniqueName,
   type Resource, type ResourceType,
 } from '../data/catalog'
+import CardHeader from '../components/CardHeader'
+import { formatUsd } from '../utils/money'
 
 interface Props {
   takenNames: string[]
   onAdd: (r: Resource) => void
   onClose: () => void
 }
-
-const fmt = (n: number) => `$${n.toFixed(2)}`
 
 type CatalogOption = (typeof CATALOG)[ResourceType][number]
 
@@ -108,13 +108,11 @@ export default function AddResourceModal({ takenNames, onAdd, onClose }: Props) 
   return (
     <div className="d-modal" role="dialog" aria-modal="true" aria-label="리소스 추가" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form className="d-card d-form" onSubmit={submit}>
-        <div className="d-cardhead">
-          <div>
-            <h2>리소스 추가</h2>
-            <p>Add resource</p>
-          </div>
-          <button type="button" className="d-x" aria-label="닫기" onClick={onClose}>×</button>
-        </div>
+        <CardHeader
+          title="리소스 추가"
+          sub="Add resource"
+          action={<button type="button" className="d-x" aria-label="닫기" onClick={onClose}>×</button>}
+        />
 
         <div className="d-fields">
           <Field label="유형">
@@ -173,7 +171,7 @@ export default function AddResourceModal({ takenNames, onAdd, onClose }: Props) 
 
         <div className="d-sum">
           <span>월 예상 요금</span>
-          <b>{fmt(cost)}</b>
+          <b>{formatUsd(cost)}</b>
         </div>
         <div className="d-inline d-actions">
           <button type="button" className="d-pill" onClick={onClose}>취소</button>

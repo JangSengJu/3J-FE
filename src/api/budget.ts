@@ -27,7 +27,7 @@ const toDto = (b: Budget): BudgetDto => ({
   resources: b.resources.map(({ id, name, type, unit, cost, usage, need, meta }) => ({ id, name, type, unit, cost, usage, need, meta })),
 })
 
-// 서버는 option/qty 를 저장하지 않으므로 meta("EC2 · t3.micro · 730 시간")에서 복원
+// 서버는 option과 qty를 저장하지 않으므로 meta 문자열에서 복원
 const fromDto = (r: ResourceDto): Resource => {
   const [, option = '', qtyText = ''] = r.meta.split(' · ')
   return {
@@ -38,7 +38,7 @@ const fromDto = (r: ResourceDto): Resource => {
   }
 }
 
-// 예산 조회 (없거나 빠진 값은 기본값 사용)
+// 예산을 조회하고 없거나 빠진 값은 기본값 사용
 export async function fetchBudget(): Promise<Budget> {
   const { budget } = await request<{ budget?: BudgetDto }>('GET', '/api/budget')
   if (!budget) return emptyBudget()

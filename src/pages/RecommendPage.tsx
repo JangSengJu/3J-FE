@@ -1,14 +1,14 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { KIND_LABEL, buildRecommendations, type Recommendation } from '../data/recommend'
 import type { Budget } from '../data/catalog'
 import { fetchRecommendations, streamReport } from '../api/ai'
+import CardHeader from '../components/CardHeader'
+import { formatUsd, round2, totalCost } from '../utils/money'
 
 // 금액 표시 및 계산 헬퍼
-const fmt = (n: number) => `$${Math.abs(n).toFixed(2)}`
-const signed = (n: number) => (n < 0 ? `-${fmt(n)}` : fmt(n))
-const round2 = (n: number) => Math.round(n * 100) / 100
+const signed = (n: number) => `${n < 0 ? '-' : ''}${formatUsd(Math.abs(n))}`
 const targetLabel = (r: Recommendation) => r.target || '전체 리소스'
 
 // 절감액 부호에 따라 라벨과 경고 표시 결정
@@ -28,19 +28,19 @@ function SummaryCards({ recs, limit, total, saving, rest }: Totals & { recs: Rec
   return (
     <div className="d-grid">
       <section className="d-card">
-        <div className="d-cardhead"><div><h2>후보 발견</h2><p>Candidates</p></div></div>
+        <CardHeader title="후보 발견" sub="Candidates" />
         <div className="d-big">{recs.length}건</div>
         <p className="d-note">{invest}건 투자형 제안</p>
       </section>
       <section className="d-card">
-        <div className="d-cardhead"><div><h2>현재 비용</h2><p>Current cost</p></div></div>
-        <div className="d-big">{fmt(total)}</div>
-        <p className="d-note">예산 한도 {fmt(limit)}</p>
+        <CardHeader title="현재 비용" sub="Current cost" />
+        <div className="d-big">{formatUsd(total)}</div>
+        <p className="d-note">예산 한도 {formatUsd(limit)}</p>
       </section>
       <section className="d-card d-hero">
-        <div className="d-cardhead"><div><h2>예상 절감</h2><p>Estimated savings</p></div></div>
+        <CardHeader title="예상 절감" sub="Estimated savings" />
         <div className="d-big">{signed(saving)}</div>
-        <div className="d-foot"><span>절감 합산 · 전부 적용 시 {fmt(rest)}</span></div>
+        <div className="d-foot"><span>절감 합산 · 전부 적용 시 {formatUsd(rest)}</span></div>
       </section>
     </div>
   )
@@ -50,13 +50,11 @@ function RecommendationCard({ rec, index }: { rec: Recommendation; index: number
   const f = foot(rec.savings)
   return (
     <article className="d-card d-rec">
-      <div className="d-cardhead">
-        <div>
-          <h2>{rec.title}</h2>
-          <p>{String(index + 1).padStart(2, '0')} · {targetLabel(rec)}</p>
-        </div>
-        <span className={`d-badge${rec.kind === 'cost' ? ' solid' : ''}`}>{KIND_LABEL[rec.kind]}</span>
-      </div>
+      <CardHeader
+        title={rec.title}
+        sub={`${String(index + 1).padStart(2, '0')} · ${targetLabel(rec)}`}
+        action={<span className={`d-badge${rec.kind === 'cost' ? ' solid' : ''}`}>{KIND_LABEL[rec.kind]}</span>}
+      />
       <ul className="d-list">{rec.grounds.map((g) => <li key={g}>{g}</li>)}</ul>
       <div className="d-sum">
         <span>{f.label}</span>
@@ -90,38 +88,48 @@ export default function RecommendPage({ budget }: { budget: Budget }) {
   const [reportText, setReportText] = useState('')
   const [reportLoading, setReportLoading] = useState(false)
   const [reportError, setReportError] = useState(false)
+  // 마지막 분석에 사용한 예산
+  const [analyzed, setAnalyzed] = useState<Budget | null>(null)
+  const controller = useRef<AbortController | null>(null)
+
+  // 로그아웃 등으로 화면이 사라지면 진행 중인 요청 취소
+  useEffect(() => () => controller.current?.abort(), [])
 
   // 현재 비용, 절감 합계, 적용 후 예상 비용
-  const total = round2(resources.reduce((s, r) => s + r.cost, 0))
+  const total = totalCost(resources)
   const saving = recs ? recs.reduce((s, r) => s + r.savings, 0) : 0
   const rest = Math.max(0, round2(total - saving))
 
-  // AI 분석 실행: 추천을 받은 뒤 보고서 생성
+  // AI 분석을 실행해 추천을 받은 뒤 보고서 생성
   const run = async () => {
+    const { signal } = (controller.current = new AbortController())
     setRunning(true)
     setError('')
     setReportText('')
     setReportError(false)
     let result: Recommendation[]
     try {
-      const res = await fetchRecommendations(budget)
+      const res = await fetchRecommendations(budget, signal)
       result = res.recommendations
       setFallback(res.fallback)
     } catch (e) {
+      if (signal.aborted) return
       // 서버 호출 실패 시 로컬 규칙 기반 추천으로 대체
       result = buildRecommendations(resources)
       setFallback(true)
       setError(e instanceof Error ? e.message : '')
     }
+    if (signal.aborted) return
     setRecs(result)
+    setAnalyzed(budget)
     setRunning(false)
 
     // 보고서는 스트리밍으로 받아 실시간 표시
     setReportLoading(true)
     try {
-      await streamReport(budget, result, setReportText)
+      await streamReport(budget, result, setReportText, signal)
     } catch {
-      setReportError(true)
+      if (!signal.aborted) setReportError(true)
     } finally {
       setReportLoading(false)
     }
@@ -149,6 +157,7 @@ export default function RecommendPage({ budget }: { budget: Budget }) {
 
       {recs && (
         <>
+          {analyzed !== budget && <p className="d-note d-fallback" role="status">분석 이후 예산 정보가 바뀌었어요. 최신 결과를 보려면 AI 분석을 다시 실행해 주세요.</p>}
           {fallback && <p className="d-note d-fallback">AI 분석을 사용할 수 없어 규칙 기반 폴백 결과로 표시하고 있어요.{error && ` (${error})`}</p>}
           <SummaryCards recs={recs} limit={limit} total={total} saving={saving} rest={rest} />
 

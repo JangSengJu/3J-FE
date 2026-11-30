@@ -16,7 +16,7 @@ export async function signIn(id: string, password: string) {
   return data.user
 }
 
-// 로그아웃: 요청 실패와 관계없이 토큰 삭제
+// 로그아웃 요청의 성공 여부와 관계없이 토큰 삭제
 export async function signOut() {
   try { await authedFetch('/api/auth/signout', 'POST') } finally { setAccessToken(null) }
 }

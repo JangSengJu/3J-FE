@@ -1,4 +1,4 @@
-// 공통 fetch 클라이언트: Bearer 액세스 토큰, 401 시 refresh 쿠키로 1회 재발급 후 재시도
+// 공통 fetch 클라이언트로 Bearer 액세스 토큰을 사용하고 401이면 refresh 쿠키로 한 번 재발급한 뒤 재시도
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
 interface Envelope<T> {
@@ -37,11 +37,12 @@ const headers = (json: boolean): HeadersInit => ({
 })
 
 // 쿠키를 포함해 요청 전송
-const send = (path: string, method: string, body?: unknown) =>
+const send = (path: string, method: string, body?: unknown, signal?: AbortSignal) =>
   fetch(`${BASE}${path}`, {
     method,
     headers: headers(body !== undefined),
     credentials: 'include',
+    signal,
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 
@@ -59,11 +60,11 @@ export function refreshAccessToken(): Promise<boolean> {
   return refreshing
 }
 
-// 401 이면 refresh 후 재시도, 그래도 실패하면 로그아웃 처리
-export async function authedFetch(path: string, method: string, body?: unknown): Promise<Response> {
-  let res = await send(path, method, body)
+// 401 이면 refresh 후 재시도 실패하면 로그아웃 처리
+export async function authedFetch(path: string, method: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+  let res = await send(path, method, body, signal)
   if (res.status === 401 && !path.startsWith('/api/auth/')) {
-    if (await refreshAccessToken()) res = await send(path, method, body)
+    if (await refreshAccessToken()) res = await send(path, method, body, signal)
     else {
       accessToken = null
       onUnauthorized?.()
@@ -72,9 +73,9 @@ export async function authedFetch(path: string, method: string, body?: unknown):
   return res
 }
 
-// 응답을 검사하고 data 만 반환, 실패 시 ApiError 발생
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await authedFetch(path, method, body)
+// 응답을 검사해 data만 반환하고 실패하면 ApiError 발생
+export async function request<T>(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+  const res = await authedFetch(path, method, body, signal)
   let json: Envelope<T> | null = null
   try { json = (await res.json()) as Envelope<T> } catch { /* 본문 없음 */ }
   if (!res.ok || !json?.success) {
