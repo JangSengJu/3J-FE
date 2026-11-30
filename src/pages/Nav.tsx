@@ -5,9 +5,11 @@ interface Props {
   onTab: (tab: Tab) => void
   userId: string
   onLogout: () => void
+  loggingOut: boolean
 }
 
-export default function Nav({ tab, onTab, userId, onLogout }: Props) {
+// 상단 탭 메뉴와 로그아웃 버튼
+export default function Nav({ tab, onTab, userId, onLogout, loggingOut }: Props) {
   return (
     <nav className="c-nav">
       <div className="c-tabs">
@@ -20,8 +22,8 @@ export default function Nav({ tab, onTab, userId, onLogout }: Props) {
       </div>
       <div className="c-user">
         <span>{userId}</span>
-        <button type="button" className="c-btn" onClick={onLogout}>
-          로그아웃
+        <button type="button" className="c-btn" disabled={loggingOut} onClick={onLogout}>
+          {loggingOut ? '로그아웃 중…' : '로그아웃'}
         </button>
       </div>
     </nav>

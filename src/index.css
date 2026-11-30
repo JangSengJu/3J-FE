@@ -174,9 +174,6 @@ button { font-family: inherit; }
 .c-authcard .c-label{display:block;font-size:14px;font-weight:600;color:var(--ink);margin-bottom:8px}
 .c-authcard .c-input{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px;box-shadow:0 1px 2px rgba(17,17,17,.04)}
 .c-authcard .c-input::placeholder{color:var(--line-strong)}
-.c-authrow{display:flex;justify-content:space-between;align-items:center;font-size:14px}
-.c-check{display:flex;align-items:center;gap:10px;font-weight:500;cursor:pointer}
-.c-check input{width:18px;height:18px;margin:0;accent-color:var(--accent);cursor:pointer}
 .c-link{font:inherit;font-weight:600;color:var(--accent);background:none;border:0;padding:0;cursor:pointer}
 .c-link:hover{color:var(--accent-hover);text-decoration:underline}
 .c-side .c-authcard .c-btn.primary{width:100%;margin-top:4px;padding:16px 18px;border-radius:12px;font-size:16px}
@@ -282,3 +279,10 @@ button { font-family: inherit; }
 .d-pill:disabled{opacity:.5;cursor:not-allowed}
 .d-fallback{margin:0 0 16px}
 @media (max-width:600px){.d-fields{grid-template-columns:1fr}.d-field:nth-child(2){grid-column:auto}}
+
+/* 세션 확인 로딩 화면 */
+.c-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:100vh;color:var(--muted)}
+.c-loading i{width:36px;height:36px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--accent);animation:c-spin .8s linear infinite}
+.c-loading p{margin:0;font-weight:600}
+@keyframes c-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.c-loading i{animation-duration:2.4s}}

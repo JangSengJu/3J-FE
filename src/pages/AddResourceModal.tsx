@@ -4,14 +4,14 @@ import {
   autoName, calcCost, isHourly, qtyLabel, uniqueName,
   type Resource, type ResourceType,
 } from '../data/catalog'
+import CardHeader from '../components/CardHeader'
+import { formatUsd } from '../utils/money'
 
 interface Props {
   takenNames: string[]
   onAdd: (r: Resource) => void
   onClose: () => void
 }
-
-const fmt = (n: number) => `$${n.toFixed(2)}`
 
 type CatalogOption = (typeof CATALOG)[ResourceType][number]
 
@@ -26,6 +26,7 @@ interface BuildArgs {
   takenNames: string[]
 }
 
+// 입력값으로 리소스 객체 생성
 function buildResource({ type, opt, qty, cost, usage, need, name, takenNames }: BuildArgs): Resource {
   const hourly = isHourly(opt.unit)
   const typed = name.trim().slice(0, 120)
@@ -79,21 +80,25 @@ export default function AddResourceModal({ takenNames, onAdd, onClose }: Props) 
   const opt = options[optionIdx] ?? options[0]
   const hourly = isHourly(opt.unit)
 
+  // 유형 변경 시 옵션과 수량 초기화
   const changeType = (t: ResourceType) => {
     setType(t)
     setOptionIdx(0)
     setQtyText(String(DEFAULT_QTY[CATALOG[t][0].unit]))
   }
+  // 옵션 변경 시 수량 초기화
   const changeOption = (i: number) => {
     setOptionIdx(i)
     setQtyText(String(DEFAULT_QTY[options[i].unit]))
   }
 
+  // 수량 검증 및 예상 요금 계산
   const qty = hourly ? hours : Number(qtyText)
   const valid = hourly || (qtyText.trim() !== '' && Number.isFinite(qty) && qty >= 0)
   const cost = valid ? calcCost(opt.price, opt.unit, qty) : 0
   const base = autoName(type, opt.option)
 
+  // 검증 통과 시 리소스 추가
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!valid) return setError('수량을 0 이상의 숫자로 입력하세요')
@@ -103,13 +108,11 @@ export default function AddResourceModal({ takenNames, onAdd, onClose }: Props) 
   return (
     <div className="d-modal" role="dialog" aria-modal="true" aria-label="리소스 추가" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <form className="d-card d-form" onSubmit={submit}>
-        <div className="d-cardhead">
-          <div>
-            <h2>리소스 추가</h2>
-            <p>Add resource</p>
-          </div>
-          <button type="button" className="d-x" aria-label="닫기" onClick={onClose}>×</button>
-        </div>
+        <CardHeader
+          title="리소스 추가"
+          sub="Add resource"
+          action={<button type="button" className="d-x" aria-label="닫기" onClick={onClose}>×</button>}
+        />
 
         <div className="d-fields">
           <Field label="유형">
@@ -168,7 +171,7 @@ export default function AddResourceModal({ takenNames, onAdd, onClose }: Props) 
 
         <div className="d-sum">
           <span>월 예상 요금</span>
-          <b>{fmt(cost)}</b>
+          <b>{formatUsd(cost)}</b>
         </div>
         <div className="d-inline d-actions">
           <button type="button" className="d-pill" onClick={onClose}>취소</button>
